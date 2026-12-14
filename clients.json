@@ -1,0 +1,22 @@
+{
+  "site": {
+    "name": "Versus",
+    "url": "https://flip.teamversus.ca",
+    "heading": "Annual reports, beautifully presented.",
+    "intro": "A collection of client reports, each one laid out on the table and ready to page through.",
+    "noindex": true
+  },
+  "clients": [
+    {
+      "slug": "aef",
+      "client": "Alberta Equestrian Federation",
+      "title": "2022 Annual Report",
+      "year": 2022,
+      "pdf": "pdfs/aef-2022-annual-report.pdf",
+      "surface": "walnut",
+      "surfaces": ["walnut", "oak", "linen", "slate"],
+      "accent": "#3060b0",
+      "download": true
+    }
+  ]
+}
