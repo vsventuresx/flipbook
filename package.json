@@ -1,0 +1,21 @@
+{
+  "name": "versus-flipbook",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Versus client gallery: annual reports presented as flipbooks on tabletop surfaces.",
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "dev": "node scripts/build.mjs && node scripts/serve.mjs",
+    "serve": "node scripts/serve.mjs",
+    "surfaces": "python3 scripts/make-surfaces.py"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "@napi-rs/canvas": "^1.2.1",
+    "page-flip": "^2.0.7",
+    "pdfjs-dist": "^6.5.0"
+  }
+}

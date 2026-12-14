@@ -1,0 +1,200 @@
+:root {
+  --ink: #f6f2ea;
+  --muted: rgba(246, 242, 234, 0.66);
+  --glass: rgba(20, 18, 15, 0.55);
+  --glass-line: rgba(255, 255, 255, 0.12);
+  --serif: "Fraunces", "Iowan Old Style", Georgia, serif;
+  --sans: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --bar-h: 64px;
+}
+
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body {
+  margin: 0; overflow: hidden; background: #14120f; color: var(--ink);
+  font: 400 15px/1.4 var(--sans); -webkit-font-smoothing: antialiased;
+  display: flex; flex-direction: column; height: 100dvh;
+  -webkit-tap-highlight-color: transparent;
+}
+a { color: inherit; }
+
+/* ---------- The tabletop ---------- */
+.table, .tint, .light { position: fixed; inset: 0; pointer-events: none; }
+.table {
+  background-color: #2a1d14; background-size: cover; background-position: center;
+  /* tip the table away from the viewer so the surface recedes into the distance */
+  inset: -140% -50% -6% -50%;
+  transform-origin: 50% 100%;
+  transform: perspective(1400px) rotateX(20deg);
+  transition: opacity 0.5s ease;
+}
+.table.swapping { opacity: 0.35; }
+.tint { background: var(--accent); mix-blend-mode: soft-light; opacity: 0.12; }
+.light {
+  background:
+    /* warm overhead lamp */
+    radial-gradient(60% 65% at 45% 42%, rgba(255, 236, 200, 0.20), transparent 70%),
+    /* falloff toward the edges of the table */
+    radial-gradient(120% 110% at 50% 48%, transparent 35%, rgba(0, 0, 0, 0.72) 100%),
+    /* the far edge of the table fades into the dark */
+    linear-gradient(to bottom, rgba(0, 0, 0, 0.6), rgba(0, 0, 0, 0.15) 22%, transparent 40%, transparent 82%, rgba(0, 0, 0, 0.4));
+}
+
+/* ---------- Bars ---------- */
+.bar { position: relative; z-index: 10; display: flex; align-items: center; padding: 0 clamp(12px, 3vw, 28px); }
+.bar.top {
+  gap: 16px; min-height: var(--bar-h);
+  padding-top: env(safe-area-inset-top);
+}
+.back {
+  display: inline-flex; align-items: center; gap: 6px; text-decoration: none;
+  padding: 8px 12px 8px 8px; border-radius: 999px; color: var(--ink);
+  background: var(--glass); border: 1px solid var(--glass-line);
+  backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+  font-size: 13px; font-weight: 500; flex: none;
+}
+.back:hover { background: rgba(20, 18, 15, 0.75); }
+.heading { flex: 1; min-width: 0; text-align: center; text-shadow: 0 1px 12px rgba(0, 0, 0, 0.5); }
+.client { margin: 0; font-size: 11px; letter-spacing: 0.18em; text-transform: uppercase; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.title { margin: 2px 0 0; font: 400 19px/1.2 var(--serif); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.surfaces {
+  display: flex; gap: 6px; padding: 5px; border-radius: 999px; flex: none;
+  background: var(--glass); border: 1px solid var(--glass-line);
+  backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+}
+.swatch {
+  width: 26px; height: 26px; border-radius: 50%; padding: 0; cursor: pointer;
+  border: 2px solid transparent; background-size: 400%; background-position: center;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.25);
+  transition: transform 0.2s ease, border-color 0.2s ease;
+}
+.swatch:hover { transform: scale(1.1); }
+.swatch[aria-checked="true"] { border-color: var(--ink); }
+.swatch:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.bar.bottom { justify-content: center; min-height: var(--bar-h); padding-bottom: env(safe-area-inset-bottom); }
+.controls {
+  display: flex; align-items: center; gap: 4px; padding: 5px; border-radius: 999px;
+  background: var(--glass); border: 1px solid var(--glass-line);
+  backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+  box-shadow: 0 10px 30px -10px rgba(0, 0, 0, 0.6);
+}
+.btn {
+  display: inline-grid; place-items: center; width: 40px; height: 40px; border-radius: 50%;
+  border: 0; background: transparent; color: var(--ink); cursor: pointer; text-decoration: none;
+}
+.btn:hover:not(:disabled) { background: rgba(255, 255, 255, 0.1); }
+.btn:disabled { opacity: 0.3; cursor: default; }
+.btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.btn[hidden] { display: none; }
+.pageinfo { min-width: 104px; text-align: center; font-size: 13px; font-variant-numeric: tabular-nums; color: var(--muted); }
+.sep { width: 1px; height: 22px; background: var(--glass-line); margin: 0 4px; }
+
+/* ---------- Stage and book ---------- */
+.stage {
+  position: relative; z-index: 5; flex: 1; min-height: 0;
+  display: grid; place-items: center;
+  padding: clamp(8px, 2vh, 24px) clamp(12px, 3vw, 40px);
+}
+.book-wrap { position: relative; }
+.book { position: relative; margin: 0 auto; }
+
+/* Shadow cast on the table, sized to the pages that are showing */
+.book-shadow {
+  position: absolute; pointer-events: none; border-radius: 2px;
+  transition: left 0.45s ease, width 0.45s ease;
+  box-shadow:
+    0 1px 1px rgba(0, 0, 0, 0.35),
+    1px 3px 5px rgba(0, 0, 0, 0.35),
+    6px 16px 22px -2px rgba(0, 0, 0, 0.45),
+    18px 40px 60px -6px rgba(0, 0, 0, 0.6),
+    30px 70px 120px -10px rgba(0, 0, 0, 0.5);
+  background: #ebe6dc;
+}
+/* paper stack peeking out under the open book */
+.book-shadow::before {
+  content: ""; position: absolute; left: 3px; right: 3px; bottom: -4px; height: 6px; border-radius: 0 0 3px 3px;
+  background: linear-gradient(#f3efe7, #d9d3c7 40%, #f1ede5 60%, #cfc8bb);
+  box-shadow: 0 2px 3px rgba(0, 0, 0, 0.3);
+}
+
+.page { background: #fff; overflow: hidden; }
+.page img {
+  display: block; width: 100%; height: 100%; object-fit: cover;
+  user-select: none; -webkit-user-drag: none; pointer-events: none;
+  opacity: 0; transition: opacity 0.3s ease;
+}
+.page img.ready { opacity: 1; }
+.page.blank { background: #f7f4ee; }
+
+/* soft gutter shading where the pages meet the spine */
+.stf__item.--soft::after { content: ""; position: absolute; inset: 0; pointer-events: none; }
+.stf__item.--soft.--left::after {
+  background: linear-gradient(to left, rgba(0, 0, 0, 0.22), rgba(0, 0, 0, 0.06) 3%, transparent 9%),
+              linear-gradient(to right, rgba(0, 0, 0, 0.04), transparent 4%);
+}
+.stf__item.--soft.--right::after {
+  background: linear-gradient(to right, rgba(0, 0, 0, 0.22), rgba(0, 0, 0, 0.06) 3%, transparent 9%),
+              linear-gradient(to left, rgba(0, 0, 0, 0.04), transparent 4%);
+}
+.stf__wrapper.--portrait .stf__item.--soft::after {
+  background: linear-gradient(to right, rgba(0, 0, 0, 0.12), transparent 4%);
+}
+/* a touch of gloss on the covers */
+.stf__item.--hard::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(115deg, rgba(255, 255, 255, 0.14), transparent 35%, transparent 70%, rgba(0, 0, 0, 0.08));
+}
+
+.loading {
+  display: flex; align-items: center; gap: 12px; padding: 12px 18px; border-radius: 999px;
+  background: var(--glass); border: 1px solid var(--glass-line); font-size: 14px; color: var(--muted);
+}
+.loading span {
+  width: 16px; height: 16px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, 0.2);
+  border-top-color: var(--ink); animation: spin 0.8s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+.hint {
+  position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); z-index: 6;
+  padding: 8px 14px; border-radius: 999px; background: var(--glass); border: 1px solid var(--glass-line);
+  font-size: 13px; color: var(--ink); pointer-events: none;
+  animation: hint 4.5s ease forwards;
+}
+@keyframes hint { 0%, 70% { opacity: 1; } 100% { opacity: 0; } }
+
+.noscript { position: fixed; inset: auto 0 40% 0; text-align: center; z-index: 20; }
+
+/* ---------- Small screens ---------- */
+@media (max-width: 640px) {
+  :root { --bar-h: 56px; }
+  .back span { display: none; }
+  .back { padding: 8px; }
+  .title { font-size: 16px; }
+  .client { font-size: 10px; }
+  .swatch { width: 22px; height: 22px; }
+  .surfaces { gap: 4px; padding: 4px; }
+  .pageinfo { min-width: 84px; }
+}
+@media (max-width: 400px) {
+  .surfaces .swatch:nth-child(n + 4) { display: none; }
+}
+
+/* fullscreen keeps the table but drops the chrome down a notch */
+:fullscreen .bar.top { opacity: 0.85; }
+
+@media (prefers-reduced-motion: reduce) {
+  .book-shadow, .table, .page img { transition: none; }
+}
+
+/* phones on their side: give the pages every pixel */
+@media (max-height: 500px) {
+  :root { --bar-h: 44px; }
+  .client { display: none; }
+  .title { font-size: 15px; }
+  .btn { width: 34px; height: 34px; }
+  .swatch { width: 20px; height: 20px; }
+  .stage { padding-top: 4px; padding-bottom: 4px; }
+}
