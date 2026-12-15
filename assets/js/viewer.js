@@ -204,6 +204,18 @@
   }
 
   // Cast the table shadow only under the pages that are actually showing.
+  // The pages that are showing, in book coordinates.
+  function visibleArea() {
+    const r = flip.getBoundsRect ? flip.getBoundsRect() : flip.getRender().getRect();
+    if (!r) return null;
+    const pw = r.pageWidth;
+    let left = r.left;
+    let width = r.width;
+    if (flip.getOrientation() === 'portrait' || current === 0) { left = r.left + pw; width = pw; }
+    else if (current >= total - 1) width = pw;
+    return { left, top: r.top, width, height: r.height, pw };
+  }
+
   function positionShadow() {
     const r = flip.getBoundsRect ? flip.getBoundsRect() : flip.getRender().getRect();
     if (!r || !shadow) return;
@@ -538,14 +550,29 @@
     return [r.left + r.width / 2, r.top + r.height / 2];
   }
 
-  function openZoom() {
+  function openZoom(at) {
     if (!flip || !zoom.hidden) return;
     lastFocus = document.activeElement;
+    // where on the showing pages the click landed, as a fraction
+    let frac = null;
+    if (at && at.x != null && wrap) {
+      const a = visibleArea();
+      const wr = wrap.getBoundingClientRect();
+      if (a) frac = [(at.x - wr.left - a.left) / a.width, (at.y - wr.top - a.top) / a.height];
+    }
     zoom.hidden = false;
     document.body.classList.add('zooming');
     renderZoomPages(visibleIndexes());
+    if (frac) {
+      const r = zContent.getBoundingClientRect();
+      const px = r.left + frac[0] * r.width, py = r.top + frac[1] * r.height;
+      zoomAt(2.5, px, py, false);
+      // bring the spot that was clicked under the pointer
+      zx += at.x - px; zy += at.y - py;
+      applyZoom(false);
+    }
     const coarse = window.matchMedia('(pointer: coarse)').matches;
-    zHint.textContent = coarse ? 'Pinch or double-tap to zoom, drag to move' : 'Scroll or double-click to zoom, drag to move';
+    zHint.textContent = coarse ? 'Pinch or double-tap to zoom, tap the edge to turn' : 'Click to zoom in  ·  Shift-click to zoom out  ·  Click the edge to turn';
     zHint.classList.remove('show'); void zHint.offsetWidth; zHint.classList.add('show');
     zCloseBtn.focus({ preventScroll: true });
   }
@@ -553,6 +580,7 @@
   function closeZoom() {
     if (zoom.hidden) return;
     zoom.hidden = true;
+    hideTip();
     document.body.classList.remove('zooming');
     zContent.innerHTML = '';
     if (lastFocus && lastFocus.focus) lastFocus.focus({ preventScroll: true });
@@ -574,7 +602,7 @@
   const zInBtn = document.getElementById('zIn');
   const zOutBtn = document.getElementById('zOut');
   const zCloseBtn = document.getElementById('zClose');
-  document.getElementById('zoomBtn').addEventListener('click', openZoom);
+  document.getElementById('zoomBtn').addEventListener('click', () => openZoom());
   zCloseBtn.addEventListener('click', closeZoom);
   zPrevBtn.addEventListener('click', () => zoomStep(-1));
   zNextBtn.addEventListener('click', () => zoomStep(1));
@@ -587,6 +615,36 @@
     const unit = e.deltaMode === 1 ? 16 : 1;
     zoomAt(zs * Math.exp(-e.deltaY * unit * (e.ctrlKey ? 0.01 : 0.002)), e.clientX, e.clientY, false);
   }, { passive: false });
+
+  // 'prev' / 'next' near the outer edges of the pages (or the space beside them)
+  function zoomZone(x) {
+    const r = zContent.getBoundingClientRect();
+    const pageW = r.width / (zPages.length || 1);
+    const band = Math.max(44, Math.min(pageW * 0.14, 130));
+    if (x < r.left + band && r.left + band > 0 && !zPrevBtn.disabled) return 'prev';
+    if (x > r.right - band && r.right - band < window.innerWidth && !zNextBtn.disabled) return 'next';
+    return null;
+  }
+
+  let shiftDown = false;
+  let lastMouse = null;
+  function zoomCursor(e) {
+    if (e) lastMouse = { x: e.clientX, y: e.clientY };
+    if (!lastMouse || zoom.hidden) return;
+    if (drag && moved) { zView.style.cursor = 'grabbing'; hideTip(); return; }
+    const z = zoomZone(lastMouse.x);
+    if (z) {
+      zView.style.cursor = 'pointer';
+      if (finePointer.matches) showTip(z === 'prev' ? 'Previous page' : 'Next page', lastMouse.x, lastMouse.y);
+      return;
+    }
+    const out = shiftDown || zs >= MAX_SCALE - 0.001;
+    zView.style.cursor = out ? (zs > 1.001 ? 'zoom-out' : 'default') : 'zoom-in';
+    if (finePointer.matches) showTip(out ? 'Shift-click to zoom out' : 'Click to zoom in  ·  Shift-click to zoom out', lastMouse.x, lastMouse.y);
+  }
+  zView.addEventListener('mouseleave', hideTip);
+  window.addEventListener('keydown', (e) => { if (e.key === 'Shift') { shiftDown = true; zoomCursor(); } });
+  window.addEventListener('keyup', (e) => { if (e.key === 'Shift') { shiftDown = false; zoomCursor(); } });
 
   // pointers: one pointer drags, two pinch; a quick second tap toggles zoom
   const pts = new Map();
@@ -603,6 +661,7 @@
     }
   });
   zView.addEventListener('pointermove', (e) => {
+    if (e.pointerType === 'mouse') { shiftDown = e.shiftKey; zoomCursor(e); }
     if (!pts.has(e.pointerId)) return;
     pts.set(e.pointerId, [e.clientX, e.clientY]);
     if (pinch && pts.size >= 2) {
@@ -629,6 +688,15 @@
     if (pts.size === 0) {
       drag = null;
       if (!moved && e.type === 'pointerup') {
+        const edge = zoomZone(e.clientX);
+        if (edge) { zoomStep(edge === 'next' ? 1 : -1); lastTap = 0; zoomCursor(e); return; }
+        if (e.pointerType === 'mouse') {
+          // click zooms in, shift-click zooms out
+          if (e.shiftKey || shiftDown) zoomAt(zs / 2, e.clientX, e.clientY, true);
+          else zoomAt(zs * 2, e.clientX, e.clientY, true);
+          zoomCursor(e);
+          return;
+        }
         const now = Date.now();
         if (now - lastTap < 320 && Math.hypot(e.clientX - lastTapXY[0], e.clientY - lastTapXY[1]) < 30) {
           if (zs > 1.001) { zs = 1; zx = 0; zy = 0; applyZoom(true); }
@@ -650,6 +718,78 @@
   }, { passive: false });
 
   window.addEventListener('resize', () => { if (!zoom.hidden) fitZoom(); });
+
+
+  /* ---------------- click to zoom (mouse) ---------------- */
+
+  // On mouse/trackpad screens the middle of the pages opens the zoom view and
+  // the outer edges turn the page; touch keeps tap-to-turn and pinch-to-zoom.
+  const finePointer = window.matchMedia('(hover: hover) and (pointer: fine)');
+  const tip = document.createElement('div');
+  tip.className = 'cursor-tip';
+  tip.setAttribute('aria-hidden', 'true');
+  document.body.appendChild(tip);
+  let tipTimer = null;
+
+  function showTip(text, x, y) {
+    if (tip.textContent !== text) tip.textContent = text;
+    // keep the tooltip on screen near the right and bottom edges
+    const w = tip.offsetWidth || 160, h = tip.offsetHeight || 28;
+    const tx = x + 18 + w > window.innerWidth - 8 ? x - w - 12 : x + 18;
+    const ty = y + 20 + h > window.innerHeight - 8 ? y - h - 12 : y + 20;
+    tip.style.transform = `translate(${Math.round(tx)}px, ${Math.round(ty)}px)`;
+    if (!tip.classList.contains('on')) {
+      clearTimeout(tipTimer);
+      tipTimer = setTimeout(() => tip.classList.add('on'), 350);
+    }
+  }
+  function hideTip() { clearTimeout(tipTimer); tip.classList.remove('on'); }
+
+  // 'zoom' over the middle of the showing pages, 'prev'/'next' near the outer edges.
+  function bookZone(x, y) {
+    if (!flip || !wrap) return null;
+    const a = visibleArea();
+    if (!a) return null;
+    const wr = wrap.getBoundingClientRect();
+    const L = wr.left + a.left, T = wr.top + a.top, R = L + a.width, B = T + a.height;
+    if (x < L || x > R || y < T || y > B) return null;
+    const band = Math.max(48, Math.min(a.pw * 0.16, 140));
+    if (x < L + band) return current > 0 ? 'prev' : 'zoom';
+    if (x > R - band) return current < total - 1 ? 'next' : 'zoom';
+    return 'zoom';
+  }
+
+  function flipState() {
+    try { return flip.getState(); } catch (e) { return 'read'; }
+  }
+
+  stage.addEventListener('mousemove', (e) => {
+    if (!finePointer.matches || !flip) return;
+    const z = flipState() === 'read' ? bookZone(e.clientX, e.clientY) : null;
+    stage.classList.toggle('zoom-cursor', z === 'zoom');
+    stage.classList.toggle('flip-cursor', z === 'prev' || z === 'next');
+    if (z === 'zoom' && !e.buttons) showTip('Click to zoom  ·  Z', e.clientX, e.clientY);
+    else hideTip();
+  });
+  stage.addEventListener('mouseleave', () => { hideTip(); stage.classList.remove('zoom-cursor', 'flip-cursor'); });
+
+  // Keep the middle of the page away from the flip library: a click there zooms.
+  let zoomPress = null;
+  stage.addEventListener('mousedown', (e) => {
+    if (!finePointer.matches || e.button !== 0 || flipState() !== 'read') return;
+    if (bookZone(e.clientX, e.clientY) !== 'zoom') return;
+    e.stopPropagation();
+    e.preventDefault();
+    zoomPress = { x: e.clientX, y: e.clientY };
+  }, true);
+  window.addEventListener('mouseup', (e) => {
+    if (!zoomPress) return;
+    const p = zoomPress;
+    zoomPress = null;
+    if (Math.hypot(e.clientX - p.x, e.clientY - p.y) > 6) return;
+    hideTip();
+    openZoom({ x: e.clientX, y: e.clientY });
+  }, true);
 
   /* ---------------- go ---------------- */
 

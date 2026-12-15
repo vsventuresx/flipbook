@@ -123,6 +123,19 @@ a { color: inherit; }
 .thumb:focus-visible img { outline-color: var(--ink); }
 .thumb .num { font-size: 10px; line-height: 1; font-variant-numeric: tabular-nums; min-height: 10px; }
 
+/* ---------- Click to zoom (mouse) ---------- */
+.stage.zoom-cursor .stf__parent, .stage.zoom-cursor .stf__block { cursor: zoom-in; }
+.stage.flip-cursor .stf__parent, .stage.flip-cursor .stf__block { cursor: pointer; }
+.cursor-tip {
+  position: fixed; left: 0; top: 0; z-index: 60; pointer-events: none;
+  padding: 5px 10px; border-radius: 8px; white-space: nowrap;
+  background: rgba(20, 18, 15, 0.86); border: 1px solid var(--glass-line); color: var(--ink);
+  font-size: 12px; letter-spacing: 0.01em; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.4);
+  opacity: 0; transition: opacity 0.18s ease;
+}
+.cursor-tip.on { opacity: 1; }
+@media (hover: none) { .cursor-tip { display: none; } }
+
 /* ---------- Zoom view ---------- */
 body.zooming .bar, body.zooming .stage { visibility: hidden; }
 .zoom { position: fixed; inset: 0; z-index: 50; background: rgba(12, 11, 9, 0.94); }
@@ -131,8 +144,6 @@ body.zooming .bar, body.zooming .stage { visibility: hidden; }
   position: absolute; inset: 0; overflow: hidden; touch-action: none; cursor: zoom-in;
   user-select: none; -webkit-user-select: none;
 }
-.zoom-view.zoomed { cursor: grab; }
-.zoom-view.zoomed:active { cursor: grabbing; }
 .zoom-content {
   position: absolute; left: 50%; top: calc(50% - 32px); display: flex;
   transform-origin: 50% 50%; will-change: transform;
