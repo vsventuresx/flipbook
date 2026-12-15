@@ -151,6 +151,7 @@
       startPage: Math.min(current, total - 1),
     });
     flip.loadFromHTML(pages);
+    lockFoldAngle(flip);
 
     flip.on('flip', (e) => {
       current = e.data;
@@ -164,6 +165,31 @@
 
     current = flip.getCurrentPageIndex();
     update();
+  }
+
+  // Keep the page curl on a clean 45° fold. StPageFlip folds toward wherever
+  // the pointer is, which gives odd shallow or steep angles. Every frame of a
+  // fold (hover corner, drag, click and button flips) goes through the flip
+  // controller's do(pagePos), so we remap that point: the corner lifts along a
+  // 45° diagonal (hover curl and the first part of every turn), then eases
+  // back to the edge so the page lands flat instead of swinging off the table.
+  // The pointer's height no longer changes the angle. Page coords: x from the
+  // spine, corner at x = pageWidth.
+  function lockFoldAngle(pf) {
+    const fc = pf.flipController;
+    if (!fc || typeof fc.do !== 'function' || typeof fc.getBoundsRect !== 'function') return;
+    const orig = fc.do.bind(fc);
+    fc.do = (p) => {
+      const calc = fc.calc;
+      const rect = fc.getBoundsRect();
+      if (!calc || !rect || !p) return orig(p);
+      const W = rect.pageWidth;
+      const H = rect.height;
+      const d = Math.min(Math.max(W - p.x, 0), 2 * W);
+      const peak = W * 0.5;
+      const h = d <= peak ? d : (peak * (2 * W - d)) / (2 * W - peak);
+      return orig({ x: p.x, y: calc.getCorner() === 'bottom' ? H - h : h });
+    };
   }
 
   function update() {
