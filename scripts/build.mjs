@@ -236,7 +236,7 @@ async function main() {
         <a href="${esc(c.slug)}/" class="card-link">
           <div class="card-stage" style="background-image:url('${esc(surfaceUrl(surface, ''))}')">
             <div class="card-light"></div>
-            <img class="card-cover" src="${esc(c.slug)}/cover.webp" width="${Math.round((r.pageWidth / r.pageHeight) * THUMB_HEIGHT)}" height="${THUMB_HEIGHT}" alt="Cover of ${esc(c.client)} ${esc(c.title)}" loading="lazy" decoding="async">
+            <img class="card-cover${r.pageWidth > r.pageHeight ? ' is-wide' : ''}" src="${esc(c.slug)}/cover.webp" width="${Math.round((r.pageWidth / r.pageHeight) * THUMB_HEIGHT)}" height="${THUMB_HEIGHT}" alt="Cover of ${esc(c.client)} ${esc(c.title)}" loading="lazy" decoding="async">
           </div>
           <div class="card-meta">
             <p class="card-client">${esc(c.client)}</p>

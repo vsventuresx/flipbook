@@ -103,6 +103,9 @@ main { padding: 0 clamp(20px, 5vw, 64px); max-width: 1440px; margin: 0 auto; }
     14px 30px 40px -8px rgba(0, 0, 0, 0.45);
   transition: transform 0.6s cubic-bezier(0.2, 0.7, 0.2, 1), box-shadow 0.6s cubic-bezier(0.2, 0.7, 0.2, 1);
 }
+.card-cover.is-wide { top: 50%; height: auto; width: 76%; transform: translate(-50%, -50%) rotate(-2.5deg); }
+.card-link:hover .card-cover.is-wide,
+.card-link:focus-visible .card-cover.is-wide { transform: translate(-50%, -51%) rotate(0deg) scale(1.03); }
 .card-link:hover .card-cover,
 .card-link:focus-visible .card-cover {
   transform: translateX(-50%) translateY(-1%) rotate(0deg) scale(1.03);
