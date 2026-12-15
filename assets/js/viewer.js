@@ -197,6 +197,7 @@
     loadAround(current);
     positionShadow();
     updateControls();
+    updateStrip();
     const n = realNumber(current) || realNumber(current - 1) || 1;
     const hash = n > 1 ? `#page=${n}` : ' ';
     if ((location.hash || ' ') !== hash) history.replaceState(null, '', hash === ' ' ? location.pathname + location.search : hash);
@@ -297,6 +298,17 @@
 
   document.addEventListener('keydown', (e) => {
     if (!flip || e.altKey || e.ctrlKey || e.metaKey) return;
+    if (!zoom.hidden) {
+      if (e.key === 'Escape') closeZoom();
+      else if (e.key === 'ArrowRight' && zs <= 1.001) zoomStep(1);
+      else if (e.key === 'ArrowLeft' && zs <= 1.001) zoomStep(-1);
+      else if (e.key === '+' || e.key === '=') { const [x, y] = centre(); zoomAt(zs * 1.6, x, y, true); }
+      else if (e.key === '-' || e.key === '_') { const [x, y] = centre(); zoomAt(zs / 1.6, x, y, true); }
+      else return;
+      e.preventDefault();
+      return;
+    }
+    if (e.key === 'z' || e.key === 'Z') { openZoom(); e.preventDefault(); return; }
     if (e.key === 'ArrowRight' || e.key === 'PageDown' || (e.key === ' ' && !e.shiftKey)) { flip.flipNext('top'); e.preventDefault(); }
     else if (e.key === 'ArrowLeft' || e.key === 'PageUp' || (e.key === ' ' && e.shiftKey)) { flip.flipPrev('top'); e.preventDefault(); }
     else if (e.key === 'Home') { flip.turnToPage(0); current = 0; update(); }
@@ -345,9 +357,311 @@
   window.addEventListener('orientationchange', onResize);
   document.addEventListener('fullscreenchange', onResize);
 
+  /* ---------------- thumbnail strip ---------------- */
+
+  const strip = document.getElementById('strip');
+  const stripScroll = document.getElementById('stripScroll');
+  const pagesBtn = document.getElementById('pagesBtn');
+  const thumbEls = [];
+
+  function buildStrip() {
+    sources.forEach((src, i) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'thumb' + (src ? '' : ' blank');
+      b.setAttribute('role', 'listitem');
+      b.dataset.index = String(i);
+      // cover sits alone; after that pages pair up into spreads
+      if (i === 0 || i % 2 === 1) b.classList.add('starts');
+      const n = realNumber(i);
+      const name = i === 0 ? 'Cover' : n === realTotal && i === total - 1 ? 'Back cover' : n ? `Page ${n}` : 'Blank page';
+      b.setAttribute('aria-label', name);
+      b.title = name;
+      if (src) {
+        const img = document.createElement('img');
+        img.alt = '';
+        img.loading = 'lazy';
+        img.decoding = 'async';
+        img.draggable = false;
+        img.src = data.thumbs[data.pages.indexOf(src)];
+        img.style.aspectRatio = `${data.pageWidth} / ${data.pageHeight}`;
+        b.appendChild(img);
+      } else {
+        const ph = document.createElement('span');
+        ph.style.aspectRatio = `${data.pageWidth} / ${data.pageHeight}`;
+        b.appendChild(ph);
+      }
+      const num = document.createElement('span');
+      num.className = 'num';
+      num.textContent = i === 0 ? 'Cover' : n || '';
+      b.appendChild(num);
+      b.addEventListener('click', () => goTo(i));
+      stripScroll.appendChild(b);
+      thumbEls.push(b);
+    });
+  }
+
+  function visibleIndexes() {
+    if (!flip || flip.getOrientation() === 'portrait') return [current];
+    if (current === 0) return [0];
+    if (current >= total - 1) return [total - 1];
+    const left = current % 2 === 1 ? current : current - 1;
+    return [left, left + 1].filter((k) => k < total);
+  }
+
+  function updateStrip() {
+    const vis = visibleIndexes();
+    thumbEls.forEach((t, i) => t.setAttribute('aria-current', vis.includes(i) ? 'page' : 'false'));
+    if (strip.hidden) return;
+    const el = thumbEls[vis[0]];
+    if (!el) return;
+    const sl = stripScroll.scrollLeft;
+    const left = el.offsetLeft - stripScroll.offsetLeft;
+    const right = left + el.offsetWidth * vis.length;
+    if (left < sl + 24 || right > sl + stripScroll.clientWidth - 24) {
+      stripScroll.scrollTo({ left: left - (stripScroll.clientWidth - el.offsetWidth * vis.length) / 2, behavior: reduceMotion ? 'auto' : 'smooth' });
+    }
+  }
+
+  function setStrip(open, save) {
+    strip.hidden = !open;
+    pagesBtn.setAttribute('aria-expanded', String(open));
+    pagesBtn.classList.toggle('on', open);
+    if (save) { try { localStorage.setItem('flip:strip', open ? '1' : '0'); } catch (e) { /* ignore */ } }
+    if (open) requestAnimationFrame(() => { updateStrip(); });
+  }
+
+  function goTo(i) {
+    if (!flip) return;
+    i = Math.max(0, Math.min(total - 1, i));
+    loadAround(i);
+    if (visibleIndexes().includes(i)) return;
+    const near = Math.abs(i - current) <= 2;
+    if (near || !reduceMotion) flip.flip(i, 'top');
+    else { flip.turnToPage(i); current = i; update(); }
+  }
+
+  pagesBtn.addEventListener('click', () => setStrip(strip.hidden, true));
+
+  /* ---------------- zoom ---------------- */
+
+  const zoom = document.getElementById('zoom');
+  const zView = document.getElementById('zoomView');
+  const zContent = document.getElementById('zoomContent');
+  const zLevel = document.getElementById('zLevel');
+  const zHint = document.getElementById('zHint');
+  const MAX_SCALE = 4;
+  let zs = 1, zx = 0, zy = 0;          // scale and translation of the content
+  let zBase = { w: 0, h: 0 };          // fitted size of the content at scale 1
+  let zPages = [];                     // indexes shown in the zoom view
+  let lastFocus = null;
+
+  function zoomSrc(i) {
+    const src = sources[i];
+    return src ? data.zoom[data.pages.indexOf(src)] : null;
+  }
+
+  function renderZoomPages(idx) {
+    zPages = idx;
+    zContent.innerHTML = '';
+    idx.forEach((i) => {
+      const el = document.createElement('div');
+      el.className = 'zpage';
+      const src = sources[i];
+      if (src) {
+        const img = document.createElement('img');
+        img.alt = `Page ${realNumber(i)}`;
+        img.draggable = false;
+        img.src = src; // the page image is already cached: show it straight away
+        const hi = new Image();
+        hi.decoding = 'async';
+        hi.onload = () => { img.src = hi.src; el.classList.add('sharp'); };
+        hi.src = zoomSrc(i);
+        el.appendChild(img);
+      }
+      zContent.appendChild(el);
+    });
+    fitZoom();
+    zPrevBtn.disabled = idx[0] <= 0;
+    zNextBtn.disabled = idx[idx.length - 1] >= total - 1;
+  }
+
+  function fitZoom() {
+    const pad = window.innerWidth < 640 ? 8 : 32;
+    const bar = 72;
+    const vw = zView.clientWidth - pad * 2;
+    const vh = zView.clientHeight - pad * 2 - bar;
+    const n = zPages.length || 1;
+    const r = (data.pageWidth * n) / data.pageHeight;
+    const w = Math.min(vw, vh * r);
+    zBase = { w, h: w / r };
+    zContent.style.width = zBase.w + 'px';
+    zContent.style.height = zBase.h + 'px';
+    zs = 1; zx = 0; zy = 0;
+    applyZoom(false);
+  }
+
+  function clampPan() {
+    const vw = zView.clientWidth, vh = zView.clientHeight;
+    const w = zBase.w * zs, h = zBase.h * zs;
+    // content is centred at (0,0); keep its edges past the screen edges when bigger
+    const mx = Math.max(0, (w - vw) / 2 + 24);
+    const my = Math.max(0, (h - vh) / 2 + 24 + 40);
+    zx = Math.min(mx, Math.max(-mx, zx));
+    zy = Math.min(my, Math.max(-my, zy));
+  }
+
+  function applyZoom(animate) {
+    clampPan();
+    zContent.classList.toggle('animate', !!animate && !reduceMotion);
+    zContent.style.transform = `translate(-50%, -50%) translate(${zx}px, ${zy}px) scale(${zs})`;
+    zLevel.textContent = Math.round(zs * 100) + '%';
+    zOutBtn.disabled = zs <= 1.001;
+    zInBtn.disabled = zs >= MAX_SCALE - 0.001;
+    zView.classList.toggle('zoomed', zs > 1.001);
+  }
+
+  // Zoom to scale s keeping the screen point (px, py) still.
+  function zoomAt(s, px, py, animate) {
+    s = Math.min(MAX_SCALE, Math.max(1, s));
+    const r = zView.getBoundingClientRect();
+    const cx = px - r.left - r.width / 2;
+    const cy = py - r.top - r.height / 2;
+    zx = cx - ((cx - zx) * s) / zs;
+    zy = cy - ((cy - zy) * s) / zs;
+    zs = s;
+    applyZoom(animate);
+  }
+
+  function centre() {
+    const r = zView.getBoundingClientRect();
+    return [r.left + r.width / 2, r.top + r.height / 2];
+  }
+
+  function openZoom() {
+    if (!flip || !zoom.hidden) return;
+    lastFocus = document.activeElement;
+    zoom.hidden = false;
+    document.body.classList.add('zooming');
+    renderZoomPages(visibleIndexes());
+    const coarse = window.matchMedia('(pointer: coarse)').matches;
+    zHint.textContent = coarse ? 'Pinch or double-tap to zoom, drag to move' : 'Scroll or double-click to zoom, drag to move';
+    zHint.classList.remove('show'); void zHint.offsetWidth; zHint.classList.add('show');
+    zCloseBtn.focus({ preventScroll: true });
+  }
+
+  function closeZoom() {
+    if (zoom.hidden) return;
+    zoom.hidden = true;
+    document.body.classList.remove('zooming');
+    zContent.innerHTML = '';
+    if (lastFocus && lastFocus.focus) lastFocus.focus({ preventScroll: true });
+  }
+
+  // Step through the book while zoomed; the book underneath follows.
+  function zoomStep(dir) {
+    const vis = zPages;
+    let i = dir > 0 ? vis[vis.length - 1] + 1 : vis[0] - 1;
+    if (i < 0 || i >= total) return;
+    flip.turnToPage(i);
+    current = flip.getCurrentPageIndex();
+    update();
+    renderZoomPages(visibleIndexes());
+  }
+
+  const zPrevBtn = document.getElementById('zPrev');
+  const zNextBtn = document.getElementById('zNext');
+  const zInBtn = document.getElementById('zIn');
+  const zOutBtn = document.getElementById('zOut');
+  const zCloseBtn = document.getElementById('zClose');
+  document.getElementById('zoomBtn').addEventListener('click', openZoom);
+  zCloseBtn.addEventListener('click', closeZoom);
+  zPrevBtn.addEventListener('click', () => zoomStep(-1));
+  zNextBtn.addEventListener('click', () => zoomStep(1));
+  zInBtn.addEventListener('click', () => { const [x, y] = centre(); zoomAt(zs * 1.6, x, y, true); });
+  zOutBtn.addEventListener('click', () => { const [x, y] = centre(); zoomAt(zs / 1.6, x, y, true); });
+
+  // wheel or trackpad pinch zooms toward the pointer; drag to move around
+  zView.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    const unit = e.deltaMode === 1 ? 16 : 1;
+    zoomAt(zs * Math.exp(-e.deltaY * unit * (e.ctrlKey ? 0.01 : 0.002)), e.clientX, e.clientY, false);
+  }, { passive: false });
+
+  // pointers: one pointer drags, two pinch; a quick second tap toggles zoom
+  const pts = new Map();
+  let pinch = null, drag = null, lastTap = 0, lastTapXY = [0, 0], moved = false;
+  zView.addEventListener('pointerdown', (e) => {
+    if (e.target.closest('.zoom-bar')) return;
+    zView.setPointerCapture(e.pointerId);
+    pts.set(e.pointerId, [e.clientX, e.clientY]);
+    if (pts.size === 1) { drag = { x: e.clientX, y: e.clientY, zx, zy }; moved = false; }
+    if (pts.size === 2) {
+      const [a, b] = [...pts.values()];
+      pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), s: zs, mx: (a[0] + b[0]) / 2, my: (a[1] + b[1]) / 2, zx, zy };
+      drag = null; moved = true;
+    }
+  });
+  zView.addEventListener('pointermove', (e) => {
+    if (!pts.has(e.pointerId)) return;
+    pts.set(e.pointerId, [e.clientX, e.clientY]);
+    if (pinch && pts.size >= 2) {
+      const [a, b] = [...pts.values()];
+      const d = Math.hypot(a[0] - b[0], a[1] - b[1]);
+      const mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2;
+      // zoom about the starting midpoint, then follow the fingers
+      zs = pinch.s; zx = pinch.zx; zy = pinch.zy;
+      zoomAt(pinch.s * (d / pinch.d), pinch.mx, pinch.my, false);
+      zx += mx - pinch.mx; zy += my - pinch.my;
+      applyZoom(false);
+    } else if (drag) {
+      const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+      if (Math.abs(dx) + Math.abs(dy) > 4) moved = true;
+      zx = drag.zx + dx; zy = drag.zy + dy;
+      applyZoom(false);
+    }
+  });
+  function endPointer(e) {
+    if (!pts.has(e.pointerId)) return;
+    pts.delete(e.pointerId);
+    if (pts.size < 2) pinch = null;
+    if (pts.size === 1) { const [p] = [...pts.values()]; drag = { x: p[0], y: p[1], zx, zy }; }
+    if (pts.size === 0) {
+      drag = null;
+      if (!moved && e.type === 'pointerup') {
+        const now = Date.now();
+        if (now - lastTap < 320 && Math.hypot(e.clientX - lastTapXY[0], e.clientY - lastTapXY[1]) < 30) {
+          if (zs > 1.001) { zs = 1; zx = 0; zy = 0; applyZoom(true); }
+          else zoomAt(2.5, e.clientX, e.clientY, true);
+          lastTap = 0;
+        } else { lastTap = now; lastTapXY = [e.clientX, e.clientY]; }
+      }
+    }
+  }
+  zView.addEventListener('pointerup', endPointer);
+  zView.addEventListener('pointercancel', endPointer);
+  // Safari trackpad pinch
+  zView.addEventListener('gesturestart', (e) => e.preventDefault());
+  zView.addEventListener('gesturechange', (e) => e.preventDefault());
+
+  // Pinching the book itself opens the zoom view on phones and tablets.
+  stage.addEventListener('touchstart', (e) => {
+    if (e.touches.length === 2 && zoom.hidden) { e.preventDefault(); openZoom(); }
+  }, { passive: false });
+
+  window.addEventListener('resize', () => { if (!zoom.hidden) fitZoom(); });
+
   /* ---------------- go ---------------- */
 
   buildSurfaces();
+  buildStrip();
+  {
+    let saved = null;
+    try { saved = localStorage.getItem('flip:strip'); } catch (e) { /* ignore */ }
+    const roomy = window.innerHeight >= 700 && window.innerWidth >= 900;
+    setStrip(saved === null ? roomy : saved === '1', false);
+  }
+  if (window.ResizeObserver) new ResizeObserver(onResize).observe(stage);
   function start() {
     if (!window.St || !window.St.PageFlip) {
       loading.textContent = 'Sorry, the flipbook could not load.';

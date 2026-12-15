@@ -41,7 +41,14 @@
   </main>
 
   <nav class="bar bottom" aria-label="Page controls">
+    <div class="strip" id="strip" hidden>
+      <div class="strip-scroll" id="stripScroll" role="list" aria-label="Pages"></div>
+    </div>
     <div class="controls">
+      <button class="btn" id="pagesBtn" type="button" aria-label="Show page thumbnails" aria-controls="strip" aria-expanded="false" title="Pages">
+        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 5h6v6H4zM14 5h6v6h-6zM4 15h6v4H4zM14 15h6v4h-6z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>
+      </button>
+      <span class="sep" aria-hidden="true"></span>
       <button class="btn" id="prev" type="button" aria-label="Previous page">
         <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
       </button>
@@ -53,11 +60,42 @@
       <a class="btn" id="download" download aria-label="Download PDF" title="Download PDF" hidden>
         <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 4v11m0 0l-4.5-4.5M12 15l4.5-4.5M5 19h14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
       </a>
+      <button class="btn" id="zoomBtn" type="button" aria-label="Zoom in to read" title="Zoom (Z)">
+        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M15 15l5 5M10.5 8v5M8 10.5h5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+      </button>
       <button class="btn" id="fullscreen" type="button" aria-label="Full screen" title="Full screen">
         <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
       </button>
     </div>
   </nav>
+
+  <div class="zoom" id="zoom" role="dialog" aria-modal="true" aria-label="Zoomed page" hidden>
+    <div class="zoom-view" id="zoomView">
+      <div class="zoom-content" id="zoomContent"></div>
+    </div>
+    <div class="zoom-bar">
+      <div class="controls">
+        <button class="btn" id="zPrev" type="button" aria-label="Previous page">
+          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        <button class="btn" id="zOut" type="button" aria-label="Zoom out">
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M5 12h14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+        </button>
+        <span class="pageinfo zoom-level" id="zLevel" aria-live="polite">100%</span>
+        <button class="btn" id="zIn" type="button" aria-label="Zoom in">
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M5 12h14M12 5v14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+        </button>
+        <button class="btn" id="zNext" type="button" aria-label="Next page">
+          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        <span class="sep" aria-hidden="true"></span>
+        <button class="btn" id="zClose" type="button" aria-label="Close zoom" title="Close (Esc)">
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+        </button>
+      </div>
+    </div>
+    <p class="zoom-hint" id="zHint"></p>
+  </div>
 
   <noscript><p class="noscript">This flipbook needs JavaScript. <a href="../">Back to the collection</a>.</p></noscript>
 

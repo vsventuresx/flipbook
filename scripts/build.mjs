@@ -4,6 +4,8 @@
 //  clients.json  ->  dist/index.html            (the catalogue)
 //                    dist/<slug>/index.html     (one flipbook per client)
 //                    dist/<slug>/pages/*.webp   (pre-rendered pages)
+//                    dist/<slug>/zoom/*.webp    (high-res pages for the zoom view)
+//                    dist/<slug>/thumbs/*.webp  (small pages for the thumbnail strip)
 //
 // Each PDF is rendered once to page images so the flipbook opens fast on
 // phones, and spreads (two pages exported side by side) are split into
@@ -25,6 +27,8 @@ const SRC = path.join(ROOT, 'src');
 const PDFJS = path.dirname(fileURLToPath(import.meta.resolve('pdfjs-dist/package.json')));
 
 const PAGE_HEIGHT = 1600;       // px height of each rendered page (retina-friendly)
+const ZOOM_HEIGHT = 2600;       // px height of the zoom view images (sharp small type)
+const STRIP_HEIGHT = 220;       // px height of the page thumbnails in the navigation strip
 const THUMB_HEIGHT = 640;       // px height of the catalogue cover
 const WEBP_QUALITY = 82;
 const MAX_DOWNLOAD_BYTES = 25 * 1024 * 1024; // Cloudflare Pages per-file limit
@@ -64,7 +68,7 @@ function validate(c) {
 async function renderPdf(c) {
   const pdfPath = path.join(ROOT, c.pdf);
   const buf = await fsp.readFile(pdfPath);
-  const hash = crypto.createHash('sha1').update(buf).update(JSON.stringify({ PAGE_HEIGHT, WEBP_QUALITY, s: c.spreads ?? 'auto', cs: c.coverSpread ?? 'auto', v: 3 })).digest('hex').slice(0, 12);
+  const hash = crypto.createHash('sha1').update(buf).update(JSON.stringify({ PAGE_HEIGHT, ZOOM_HEIGHT, STRIP_HEIGHT, WEBP_QUALITY, s: c.spreads ?? 'auto', cs: c.coverSpread ?? 'auto', v: 4 })).digest('hex').slice(0, 12);
   const cacheDir = path.join(CACHE, c.slug, hash);
   const manifestPath = path.join(cacheDir, 'manifest.json');
 
@@ -74,8 +78,28 @@ async function renderPdf(c) {
   }
 
   await fsp.rm(path.join(CACHE, c.slug), { recursive: true, force: true });
-  await fsp.mkdir(cacheDir, { recursive: true });
+  await fsp.mkdir(path.join(cacheDir, 'zoom'), { recursive: true });
+  await fsp.mkdir(path.join(cacheDir, 'thumbs'), { recursive: true });
   log(`${c.slug}: rendering ${c.pdf}`);
+
+  // Write one book page from a region of a rendered canvas, in three sizes:
+  // zoom (full render), page (PAGE_HEIGHT) and strip thumbnail.
+  const scaled = (src, sx, sw, height) => {
+    const w = Math.round((sw / src.height) * height);
+    const out = createCanvas(w, height);
+    const ctx = out.getContext('2d');
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(src, sx, 0, sw, src.height, 0, 0, w, height);
+    return out;
+  };
+  const writePage = async (src, sx, sw, file) => {
+    await fsp.writeFile(path.join(cacheDir, 'zoom', file), await scaled(src, sx, sw, src.height).encode('webp', WEBP_QUALITY));
+    const out = scaled(src, sx, sw, PAGE_HEIGHT);
+    await fsp.writeFile(path.join(cacheDir, file), await out.encode('webp', WEBP_QUALITY));
+    await fsp.writeFile(path.join(cacheDir, 'thumbs', file), await scaled(src, sx, sw, STRIP_HEIGHT).encode('webp', 78));
+    return out;
+  };
 
   const task = getDocument({
     data: new Uint8Array(buf),
@@ -110,7 +134,7 @@ async function renderPdf(c) {
     const base = page.getViewport({ scale: 1 });
     const ratio = base.width / base.height;
     const isSpread = c.spreads === false ? false : c.spreads === true ? ratio > 1 : ratio > singleRatio * 1.6 || allSpreads;
-    const viewport = page.getViewport({ scale: PAGE_HEIGHT / base.height });
+    const viewport = page.getViewport({ scale: ZOOM_HEIGHT / base.height });
     const canvas = createCanvas(Math.round(viewport.width), Math.round(viewport.height));
     const ctx = canvas.getContext('2d');
     ctx.fillStyle = '#ffffff';
@@ -126,16 +150,12 @@ async function renderPdf(c) {
         backCover.getContext('2d').drawImage(canvas, 0, 0, w0, canvas.height, 0, 0, w0, canvas.height);
         continue;
       }
-      const w = half === null ? canvas.width : Math.floor(canvas.width / 2);
-      const out = createCanvas(w, canvas.height);
-      out.getContext('2d').drawImage(canvas, half === 1 ? canvas.width - w : 0, 0, w, canvas.height, 0, 0, w, canvas.height);
+      const sw = half === null ? canvas.width : Math.floor(canvas.width / 2);
       const file = `${String(++index).padStart(3, '0')}.webp`;
-      await fsp.writeFile(path.join(cacheDir, file), await out.encode('webp', WEBP_QUALITY));
-      pages.push({ file, w, h: canvas.height });
+      const out = await writePage(canvas, half === 1 ? canvas.width - sw : 0, sw, file);
+      pages.push({ file, w: out.width, h: out.height });
       if (index === 1) {
-        const tw = Math.round((w / canvas.height) * THUMB_HEIGHT);
-        const thumb = createCanvas(tw, THUMB_HEIGHT);
-        thumb.getContext('2d').drawImage(out, 0, 0, tw, THUMB_HEIGHT);
+        const thumb = scaled(out, 0, out.width, THUMB_HEIGHT);
         await fsp.writeFile(path.join(cacheDir, 'cover.webp'), await thumb.encode('webp', 85));
         await fsp.writeFile(path.join(cacheDir, 'cover.jpg'), await thumb.encode('jpeg', 85));
       }
@@ -145,8 +165,8 @@ async function renderPdf(c) {
   }
   if (backCover) {
     const file = `${String(++index).padStart(3, '0')}.webp`;
-    await fsp.writeFile(path.join(cacheDir, file), await backCover.encode('webp', WEBP_QUALITY));
-    pages.push({ file, w: backCover.width, h: backCover.height });
+    const out = await writePage(backCover, 0, backCover.width, file);
+    pages.push({ file, w: out.width, h: out.height });
   }
   if (process.stdout.isTTY) process.stdout.write('\n');
   log(`${c.slug}: ${doc.numPages} PDF pages -> ${pages.length} book pages`);
@@ -197,8 +217,12 @@ async function main() {
   for (const c of clients) {
     const r = await renderPdf(c);
     const outDir = path.join(DIST, c.slug);
-    await fsp.mkdir(path.join(outDir, 'pages'), { recursive: true });
-    for (const p of r.pages) await fsp.copyFile(path.join(r.cacheDir, p.file), path.join(outDir, 'pages', p.file));
+    for (const d of ['pages', 'zoom', 'thumbs']) await fsp.mkdir(path.join(outDir, d), { recursive: true });
+    for (const p of r.pages) {
+      await fsp.copyFile(path.join(r.cacheDir, p.file), path.join(outDir, 'pages', p.file));
+      await fsp.copyFile(path.join(r.cacheDir, 'zoom', p.file), path.join(outDir, 'zoom', p.file));
+      await fsp.copyFile(path.join(r.cacheDir, 'thumbs', p.file), path.join(outDir, 'thumbs', p.file));
+    }
     await fsp.copyFile(path.join(r.cacheDir, 'cover.webp'), path.join(outDir, 'cover.webp'));
     await fsp.copyFile(path.join(r.cacheDir, 'cover.jpg'), path.join(outDir, 'cover.jpg'));
 
@@ -224,6 +248,8 @@ async function main() {
       pageWidth: r.pageWidth,
       pageHeight: r.pageHeight,
       pages: r.pages.map((p) => `pages/${p.file}`),
+      zoom: r.pages.map((p) => `zoom/${p.file}`),
+      thumbs: r.pages.map((p) => `thumbs/${p.file}`),
       download,
       hardCover: c.hardCover !== false,
     };
