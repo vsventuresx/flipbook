@@ -28,13 +28,14 @@ a { color: inherit; text-decoration: none; }
   border-bottom: 1px solid var(--line);
 }
 .wordmark {
-  display: inline-flex; align-items: center; gap: 12px; color: #fff;
+  display: inline-flex; flex-wrap: nowrap; align-items: center; gap: 12px; color: #fff;
+  white-space: nowrap; flex-shrink: 0;
   font: 400 13px/1 var(--sans); letter-spacing: 0.22em; text-transform: uppercase;
 }
 .wordmark span { color: var(--muted); padding-top: 4px; }
 
 /* Versus logo: same draw / pulse / glow animation as teamversus.ca */
-.wordmark svg { width: 116px; height: auto; overflow: visible; }
+.wordmark svg { flex: none; width: 116px; height: auto; overflow: visible; }
 .vlogo__l {
   stroke: transparent; stroke-width: 1.5px; vector-effect: non-scaling-stroke; stroke-linejoin: round;
   transition: fill .6s cubic-bezier(.22,1,.36,1), stroke .6s;

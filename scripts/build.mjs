@@ -37,6 +37,19 @@ const clients = (config.clients ?? []).filter((c) => c.published !== false);
 const esc = (s = '') =>
   String(s).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
 const fill = (tpl, vars) => tpl.replace(/\{\{(\w+)\}\}/g, (_, k) => (k in vars ? vars[k] : ''));
+
+// Append ?v=<content hash> to CSS/JS links so the week-long asset cache
+// never serves a stale stylesheet or script after a deploy.
+const assetHashes = new Map();
+const bust = (html) =>
+  html.replace(/((?:\.\.\/)?(assets\/(?:css|js|vendor)\/[\w.-]+\.(?:css|js)))"/g, (m, ref, rel) => {
+    if (!assetHashes.has(rel)) {
+      const file = path.join(DIST, rel);
+      assetHashes.set(rel, fs.existsSync(file) ? crypto.createHash('sha1').update(fs.readFileSync(file)).digest('hex').slice(0, 8) : '');
+    }
+    const h = assetHashes.get(rel);
+    return h ? `${ref}?v=${h}"` : m;
+  });
 const log = (...a) => console.log('[build]', ...a);
 
 function validate(c) {
@@ -217,7 +230,7 @@ async function main() {
     const fullTitle = `${c.client} · ${c.title}`;
     await fsp.writeFile(
       path.join(outDir, 'index.html'),
-      fill(viewerTpl, {
+      bust(fill(viewerTpl, {
         title: esc(fullTitle),
         client: esc(c.client),
         reportTitle: esc(c.title),
@@ -228,7 +241,7 @@ async function main() {
         surfaceUrl: esc(surfaceUrl(surface, '../')),
         ogImage: site.url ? esc(`${site.url.replace(/\/$/, '')}/${c.slug}/cover.jpg`) : 'cover.jpg',
         data: JSON.stringify(data).replace(/</g, '\\u003c'),
-      }),
+      })),
     );
 
     cards.push(`
@@ -250,7 +263,7 @@ async function main() {
 
   await fsp.writeFile(
     path.join(DIST, 'index.html'),
-    fill(catalogueTpl, {
+    bust(fill(catalogueTpl, {
       siteName: esc(site.name ?? 'Versus'),
       logo: logoSvg,
       heading: esc(site.heading ?? 'Annual reports, beautifully presented.'),
@@ -259,7 +272,7 @@ async function main() {
       count: String(clients.length),
       cards: cards.join('\n') || '<li class="empty">No reports yet. Add one to clients.json.</li>',
       year: String(new Date().getFullYear()),
-    }),
+    })),
   );
 
   log(`done: ${clients.length} flipbook(s) in ${((Date.now() - t0) / 1000).toFixed(1)}s`);
