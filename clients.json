@@ -29,9 +29,9 @@
       "title": "2025 Annual Report",
       "year": 2025,
       "pdf": "pdfs/tpasc-2025-annual-report.pdf",
-      "surface": "concrete",
+      "surface": "assets/surfaces/custom/tpasc-pool.jpg",
       "surfaces": [
-        "concrete",
+        "assets/surfaces/custom/tpasc-pool.jpg",
         "slate",
         "oak",
         "marble"
