@@ -266,7 +266,7 @@ async function main() {
     bust(fill(catalogueTpl, {
       siteName: esc(site.name ?? 'Versus'),
       logo: logoSvg,
-      heading: esc(site.heading ?? 'Annual reports, beautifully presented.'),
+      heading: esc(site.heading ?? 'Annual reports, but beautiful.'),
       intro: esc(site.intro ?? ''),
       robots,
       count: String(clients.length),

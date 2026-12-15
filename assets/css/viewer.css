@@ -3,7 +3,7 @@
   --muted: rgba(246, 242, 234, 0.66);
   --glass: rgba(20, 18, 15, 0.55);
   --glass-line: rgba(255, 255, 255, 0.12);
-  --serif: "Fraunces", "Iowan Old Style", Georgia, serif;
+  --serif: "Source Serif 4", "Iowan Old Style", Georgia, serif;
   --sans: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
   --bar-h: 64px;
 }
@@ -56,7 +56,7 @@ a { color: inherit; }
 .back:hover { background: rgba(20, 18, 15, 0.75); }
 .heading { flex: 1; min-width: 0; text-align: center; text-shadow: 0 1px 12px rgba(0, 0, 0, 0.5); }
 .client { margin: 0; font-size: 11px; letter-spacing: 0.18em; text-transform: uppercase; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.title { margin: 2px 0 0; font: 400 19px/1.2 var(--serif); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.title { margin: 2px 0 0; font: 600 19px/1.2 var(--serif); letter-spacing: -0.005em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 .surfaces {
   display: flex; gap: 6px; padding: 5px; border-radius: 999px; flex: none;
