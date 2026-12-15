@@ -39,6 +39,7 @@
 | `accent` | A brand colour. It tints the table slightly and colours small UI details. |
 | `download` | `false` hides the Download PDF button. PDFs over 25 MB are never offered as downloads (hosting limit). |
 | `spreads` | Leave out to auto-detect. `false` forces single pages, `true` forces splitting every wide page. |
+| `coverSpread` | Leave out to auto-detect. When every page of the PDF is a spread, the first one is treated as the outside cover (back on the left, front on the right) and split so the book opens on the front and ends on the back. Set `false` to turn this off. |
 | `hardCover` | `false` makes the covers bend like the inside pages. |
 | `published` | `false` keeps a report out of the site without deleting it. |
 

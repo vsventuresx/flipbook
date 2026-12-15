@@ -51,7 +51,7 @@ function validate(c) {
 async function renderPdf(c) {
   const pdfPath = path.join(ROOT, c.pdf);
   const buf = await fsp.readFile(pdfPath);
-  const hash = crypto.createHash('sha1').update(buf).update(JSON.stringify({ PAGE_HEIGHT, WEBP_QUALITY, s: c.spreads ?? 'auto' })).digest('hex').slice(0, 12);
+  const hash = crypto.createHash('sha1').update(buf).update(JSON.stringify({ PAGE_HEIGHT, WEBP_QUALITY, s: c.spreads ?? 'auto', cs: c.coverSpread ?? 'auto', v: 3 })).digest('hex').slice(0, 12);
   const cacheDir = path.join(CACHE, c.slug, hash);
   const manifestPath = path.join(cacheDir, 'manifest.json');
 
@@ -70,6 +70,9 @@ async function renderPdf(c) {
     standardFontDataUrl: pathToFileURL(path.join(PDFJS, 'standard_fonts') + '/').href,
     cMapUrl: pathToFileURL(path.join(PDFJS, 'cmaps') + '/').href,
     cMapPacked: true,
+    // decoders for JPEG 2000 / JBIG2 images and colour profiles (InDesign exports use them)
+    wasmUrl: pathToFileURL(path.join(PDFJS, 'wasm') + '/').href,
+    iccUrl: pathToFileURL(path.join(PDFJS, 'iccs') + '/').href,
   });
   const doc = await task.promise;
 
@@ -80,6 +83,12 @@ async function renderPdf(c) {
     sizes.push({ w: vp.width, h: vp.height });
   }
   const singleRatio = Math.min(...sizes.map((s) => s.w / s.h));
+  // Every page twice as wide as tall: the whole PDF was exported as spreads.
+  const allSpreads = singleRatio > 1.4;
+  // When the first page is a spread too, it is usually the outside of the
+  // cover: back cover on the left, front cover on the right.
+  const coverSpread = c.coverSpread ?? (c.spreads !== false && allSpreads);
+  let backCover = null;
 
   const pages = [];
   let index = 0;
@@ -87,7 +96,7 @@ async function renderPdf(c) {
     const page = await doc.getPage(n);
     const base = page.getViewport({ scale: 1 });
     const ratio = base.width / base.height;
-    const isSpread = c.spreads === false ? false : c.spreads === true ? ratio > 1 : ratio > singleRatio * 1.6;
+    const isSpread = c.spreads === false ? false : c.spreads === true ? ratio > 1 : ratio > singleRatio * 1.6 || allSpreads;
     const viewport = page.getViewport({ scale: PAGE_HEIGHT / base.height });
     const canvas = createCanvas(Math.round(viewport.width), Math.round(viewport.height));
     const ctx = canvas.getContext('2d');
@@ -97,6 +106,13 @@ async function renderPdf(c) {
 
     const parts = isSpread ? [0, 1] : [null];
     for (const half of parts) {
+      if (n === 1 && coverSpread && isSpread && half === 0) {
+        // hold the back cover until the end of the book
+        const w0 = Math.floor(canvas.width / 2);
+        backCover = createCanvas(w0, canvas.height);
+        backCover.getContext('2d').drawImage(canvas, 0, 0, w0, canvas.height, 0, 0, w0, canvas.height);
+        continue;
+      }
       const w = half === null ? canvas.width : Math.floor(canvas.width / 2);
       const out = createCanvas(w, canvas.height);
       out.getContext('2d').drawImage(canvas, half === 1 ? canvas.width - w : 0, 0, w, canvas.height, 0, 0, w, canvas.height);
@@ -113,6 +129,11 @@ async function renderPdf(c) {
     }
     page.cleanup();
     if (process.stdout.isTTY) process.stdout.write(`\r[build] ${c.slug}: page ${n}/${doc.numPages}`);
+  }
+  if (backCover) {
+    const file = `${String(++index).padStart(3, '0')}.webp`;
+    await fsp.writeFile(path.join(cacheDir, file), await backCover.encode('webp', WEBP_QUALITY));
+    pages.push({ file, w: backCover.width, h: backCover.height });
   }
   if (process.stdout.isTTY) process.stdout.write('\n');
   log(`${c.slug}: ${doc.numPages} PDF pages -> ${pages.length} book pages`);

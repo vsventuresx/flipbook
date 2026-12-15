@@ -14,8 +14,29 @@
       "year": 2022,
       "pdf": "pdfs/aef-2022-annual-report.pdf",
       "surface": "walnut",
-      "surfaces": ["walnut", "oak", "linen", "slate"],
+      "surfaces": [
+        "walnut",
+        "oak",
+        "linen",
+        "slate"
+      ],
       "accent": "#3060b0",
+      "download": true
+    },
+    {
+      "slug": "tpasc",
+      "client": "Toronto Pan Am Sports Centre",
+      "title": "2025 Annual Report",
+      "year": 2025,
+      "pdf": "pdfs/tpasc-2025-annual-report.pdf",
+      "surface": "concrete",
+      "surfaces": [
+        "concrete",
+        "slate",
+        "oak",
+        "marble"
+      ],
+      "accent": "#5b80c4",
       "download": true
     }
   ]
