@@ -177,6 +177,7 @@ async function main() {
 
   const viewerTpl = await fsp.readFile(path.join(SRC, 'viewer.html'), 'utf8');
   const catalogueTpl = await fsp.readFile(path.join(SRC, 'index.html'), 'utf8');
+  const logoSvg = (await fsp.readFile(path.join(SRC, 'logo.svg'), 'utf8')).trim();
   const robots = site.noindex === false ? 'index,follow' : 'noindex,nofollow';
   const cards = [];
 
@@ -251,6 +252,7 @@ async function main() {
     path.join(DIST, 'index.html'),
     fill(catalogueTpl, {
       siteName: esc(site.name ?? 'Versus'),
+      logo: logoSvg,
       heading: esc(site.heading ?? 'Annual reports, beautifully presented.'),
       intro: esc(site.intro ?? ''),
       robots,
