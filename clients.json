@@ -29,14 +29,31 @@
       "title": "2025 Annual Report",
       "year": 2025,
       "pdf": "pdfs/tpasc-2025-annual-report.pdf",
-      "surface": "assets/surfaces/custom/tpasc-pool.jpg",
+      "surface": "oak",
       "surfaces": [
-        "assets/surfaces/custom/tpasc-pool.jpg",
-        "slate",
         "oak",
+        "walnut",
+        "slate",
         "marble"
       ],
       "accent": "#5b80c4",
+      "download": true
+    },
+    {
+      "slug": "acan",
+      "client": "AthletesCAN",
+      "title": "Strategic Plan 2026–2030",
+      "year": 2026,
+      "pdf": "pdfs/acan-2026-2030-strategic-plan.pdf",
+      "spreads": false,
+      "surface": "slate",
+      "surfaces": [
+        "slate",
+        "walnut",
+        "oak",
+        "marble"
+      ],
+      "accent": "#d52b1e",
       "download": true
     }
   ]

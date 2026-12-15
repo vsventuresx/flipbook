@@ -14,7 +14,7 @@
 </head>
 <body>
   <header class="masthead">
-    <a class="wordmark" href="./">{{siteName}}<span>Flip</span></a>
+    <a class="wordmark" href="./" aria-label="{{siteName}} Flip, home">{{logo}}<span>Flip</span></a>
     <span class="count">{{count}} in the collection</span>
   </header>
 
@@ -34,5 +34,14 @@
     <span>&copy; {{year}} {{siteName}}</span>
     <span>Tap a report to open it.</span>
   </footer>
+  <script>
+    // Play the logo draw once on load, like teamversus.ca; hover replays it.
+    (function () {
+      var m = document.querySelector('.wordmark');
+      if (!m || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      m.classList.add('is-playing');
+      setTimeout(function () { m.classList.remove('is-playing'); }, 2600);
+    })();
+  </script>
 </body>
 </html>
