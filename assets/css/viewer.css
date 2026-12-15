@@ -100,13 +100,23 @@ a { color: inherit; }
 .thumb.starts { margin-left: 10px; }
 .thumb:first-child { margin-left: 0; }
 .thumb img, .thumb > span:first-child {
-  display: block; height: var(--thumb-h, 76px); width: auto; background: #fff;
+  display: block; height: var(--thumb-h, 54px); width: auto; background: #fff;
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45); opacity: 0.72;
-  transition: opacity 0.2s ease, transform 0.2s ease, outline-color 0.2s ease;
+  transition: opacity 0.2s ease, transform 0.22s cubic-bezier(0.2, 0.7, 0.2, 1), outline-color 0.2s ease, box-shadow 0.22s ease;
+  transform-origin: 50% 100%;
   outline: 2px solid transparent; outline-offset: 2px;
 }
 .thumb.blank > span:first-child { background: #f7f4ee; }
-.thumb:hover img, .thumb:focus-visible img { opacity: 1; transform: translateY(-2px); }
+.thumb:hover img, .thumb:focus-visible img { opacity: 1; }
+/* on mouse/trackpad screens the strip leaves headroom so thumbnails can grow on hover */
+@media (hover: hover) and (pointer: fine) {
+  .strip-scroll { padding-top: 26px; margin-top: -18px; }
+  .thumb { position: relative; }
+  .thumb:hover, .thumb:focus-visible { z-index: 2; }
+  .thumb:hover img, .thumb:focus-visible img {
+    transform: scale(1.45); box-shadow: 0 8px 20px rgba(0, 0, 0, 0.55);
+  }
+}
 .thumb[aria-current="page"] img, .thumb[aria-current="page"] > span:first-child { opacity: 1; outline-color: var(--accent); }
 .thumb[aria-current="page"] .num { color: var(--ink); }
 .thumb:focus-visible { outline: none; }
@@ -250,7 +260,7 @@ body.zooming .bar, body.zooming .stage { visibility: hidden; }
   .controls { gap: 0; }
   .btn { width: 38px; height: 38px; }
   .sep { margin: 0 2px; }
-  .strip { --thumb-h: 60px; border-radius: 12px; padding: 4px; }
+  .strip { --thumb-h: 46px; border-radius: 12px; padding: 4px; }
   .thumb.starts { margin-left: 8px; }
 }
 @media (max-width: 360px) {
@@ -276,6 +286,6 @@ body.zooming .bar, body.zooming .stage { visibility: hidden; }
   .swatch { width: 20px; height: 20px; }
   .stage { padding-top: 4px; padding-bottom: 4px; }
   .bar.bottom { flex-direction: row; gap: 8px; padding-top: 2px; padding-bottom: max(4px, env(safe-area-inset-bottom)); }
-  .strip { --thumb-h: 40px; flex: 1; min-width: 0; padding: 3px; }
+  .strip { --thumb-h: 34px; flex: 1; min-width: 0; padding: 3px; }
   .thumb .num { display: none; }
 }
