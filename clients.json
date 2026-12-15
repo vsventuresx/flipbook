@@ -29,11 +29,11 @@
       "title": "2025 Annual Report",
       "year": 2025,
       "pdf": "pdfs/tpasc-2025-annual-report.pdf",
-      "surface": "assets/surfaces/custom/tpasc-pool.jpg",
+      "surface": "oak",
       "surfaces": [
-        "assets/surfaces/custom/tpasc-pool.jpg",
-        "slate",
         "oak",
+        "walnut",
+        "slate",
         "marble"
       ],
       "accent": "#5b80c4",
